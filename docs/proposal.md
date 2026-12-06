@@ -25,3 +25,7 @@ real-time chat, GitHub reviews, and mentor facing MCP tools.
 - Show the member's cached name
 - Update the cached name through a member.updated event
 - Keep serving the cached task when Identity is stopped
+
+## Wireframes
+Figma link to prototype- https://www.figma.com/make/yErNS8jQBDqrAsaBnkfQPy/IMG-Forge-wireframes?t=ZycgVqygPDDA3Laz-1
+
