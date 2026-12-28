@@ -13,6 +13,8 @@ ROUTES = {
     "tracker": ("member.created", "member.updated", "member.deactivated"),
     "chat": ("member.created", "member.updated", "member.deactivated"),
     "agents": ("member.deactivated",),
+    "chat.tasks": ("task.created",),
+    "agents.tasks": ("task.created",),
 }
 
 
@@ -32,7 +34,8 @@ def declare(channel, exchange, temporary=False):
                              durable=not temporary, auto_delete=temporary)
     queues = {}
     for service, keys in ROUTES.items():
-        name = "" if temporary else f"forge.{service}.members"
+        suffix = service if "." in service else f"{service}.members"
+        name = "" if temporary else f"forge.{suffix}"
         options = {}
         if not temporary:
             dead = name + ".dead"
@@ -51,6 +54,7 @@ def smoke(channel):
     queues = declare(channel, exchange, temporary=True)
     channel.confirm_delivery()
     for key, recipients in [
+        ("task.created", {"chat.tasks", "agents.tasks"}),
         ("member.created", {"tracker", "chat"}),
         ("member.updated", {"tracker", "chat"}),
         ("member.deactivated", {"tracker", "chat", "agents"}),
