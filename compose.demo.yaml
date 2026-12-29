@@ -9,6 +9,26 @@ x-postgres: &postgres
     retries: 30
 
 services:
+  identity:
+    build: ../forge-identity
+    user: "${DEMO_UID:-10001}:${DEMO_GID:-10001}"
+    depends_on:
+      identity-db:
+        condition: service_healthy
+    environment:
+      IDENTITY_DATABASE_URL: postgresql://forge_identity:${DEMO_IDENTITY_PASSWORD:?Run ./demo.sh}@identity-db:5432/forge_identity
+      IDENTITY_LISTEN_ADDR: 0.0.0.0:50051
+      IDENTITY_SIGNING_KEY_FILE: /run/identity/private.pem
+      IDENTITY_PUBLIC_KEY_FILE: /run/identity/public.pem
+      IDENTITY_OTP_KEY_FILE: /run/identity/otp.key
+    volumes:
+      - ./.env.demo.keys:/run/identity:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import grpc; grpc.channel_ready_future(grpc.insecure_channel('127.0.0.1:50051')).result(timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
   identity-db:
     <<: *postgres
     environment:

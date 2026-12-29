@@ -65,3 +65,12 @@ once and kept in ignored files in forge-dev. Keep them with the volumes.
 
 Verify the sample tasks with
 `./demo.sh exec tracker-db psql -U forge_tracker -c "SELECT project_id, task_number, task_title FROM tasks ORDER BY project_id, task_number"`.
+
+### Identity demo
+
+Run `./demo.sh up -d --build --wait` with the matching forge-identity
+Dockerfile checked out. The helper generates separate demo keys under
+.env.demo.keys. Keep them private. The Identity gRPC server is accessible
+only within the stack. After seeding, run `./demo.sh check-identity` to
+verify each account and token. New email registrations require SMTP
+configuration and are outside this demo step.
