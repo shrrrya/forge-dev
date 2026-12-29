@@ -74,3 +74,11 @@ Dockerfile checked out. The helper generates separate demo keys under
 only within the stack. After seeding, run `./demo.sh check-identity` to
 verify each account and token. New email registrations require SMTP
 configuration and are outside this demo step.
+
+### Tracker demo
+
+Run `./demo.sh up -d --build --wait` with the Identity and Tracker
+Dockerfiles checked out. On a fresh stack run `./demo.sh seed` next.
+Run `./demo.sh check-tracker` to sign in as the developer and verify
+both the Identity member lookup and a Tracker task read. The temporary
+token goes directly from Identity to Tracker through a pipe.

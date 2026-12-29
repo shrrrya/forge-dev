@@ -28,6 +28,21 @@ fi
 if [ ! -s "$keys/otp.key" ]; then
   openssl rand -out "$keys/otp.key" 32
 fi
+compose() {
+  docker compose --project-name forge-demo --env-file .env.demo -f compose.demo.yaml "$@"
+}
+if [ "${1:-}" = check-tracker ]; then
+  test -s .env.demo.developer || { echo "Run ./demo.sh seed first" >&2; exit 1; }
+  compose exec -T identity python -c '
+import grpc, sys
+from forge.identity.v1 import member_pb2, member_pb2_grpc
+with grpc.insecure_channel("127.0.0.1:50051") as channel:
+    stub = member_pb2_grpc.IdentityServiceStub(channel)
+    request = member_pb2.LoginRequest(email="developer@example.com", password=sys.stdin.read().strip())
+    print(stub.Login(request, timeout=5).access_token)
+' < .env.demo.developer | compose exec -T tracker tracker check-demo
+  exit
+fi
 if [ "${1:-}" = check-identity ]; then
   for role in admin mentor developer; do
     test -s ".env.demo.$role" || { echo "Run ./demo.sh seed first" >&2; exit 1; }
