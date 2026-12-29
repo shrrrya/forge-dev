@@ -13,6 +13,9 @@ ROUTES = {
     "tracker": ("member.created", "member.updated", "member.deactivated"),
     "chat": ("member.created", "member.updated", "member.deactivated"),
     "agents": ("member.deactivated",),
+    "chat.projects": ("project.created", "project.updated", "project.membership_changed"),
+    "agents.projects": ("project.updated", "project.membership_changed"),
+    "identity.projects": ("project.membership_changed",),
     "chat.tasks": ("task.created",),
     "agents.tasks": ("task.created",),
 }
@@ -54,6 +57,9 @@ def smoke(channel):
     queues = declare(channel, exchange, temporary=True)
     channel.confirm_delivery()
     for key, recipients in [
+        ("project.created", {"chat.projects"}),
+        ("project.updated", {"chat.projects", "agents.projects"}),
+        ("project.membership_changed", {"chat.projects", "agents.projects", "identity.projects"}),
         ("task.created", {"chat.tasks", "agents.tasks"}),
         ("member.created", {"tracker", "chat"}),
         ("member.updated", {"tracker", "chat"}),
