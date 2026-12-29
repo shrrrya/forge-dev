@@ -13,5 +13,8 @@ if [ ! -e .env.demo ]; then
   rm "$tmp"
   trap - EXIT
 fi
+if [ "${1:-}" = seed ]; then
+  exec "${FORGE_SEED_PYTHON:-../forge-contracts/.venv/bin/python}" scripts/seed_demo.py
+fi
 if [ "$#" = 0 ]; then set -- up -d --wait; fi
 exec docker compose --project-name forge-demo --env-file .env.demo -f compose.demo.yaml "$@"

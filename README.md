@@ -35,7 +35,7 @@ Keep forge-identity, forge-tracker and forge-chat next to forge-dev.
 With Docker Desktop running, run `./demo.sh` in forge-dev to start the
 three PostgreSQL databases and RabbitMQ under the forge-demo project.
 No host ports are published. This step does not launch the application
-servers, provision broker queues or load the full demo dataset.
+servers or provision broker queues. Load the demo dataset separately.
 
 The first run generates separate local passwords in the ignored .env.demo.
 Keep it with the volumes. Avoid sharing expanded Compose configuration.
@@ -44,3 +44,24 @@ Schema scripts run on first initialization of each database volume.
 - Check health with `./demo.sh ps`.
 - Check Tracker tables with `./demo.sh exec tracker-db psql -U forge_tracker -c '\dt'`.
 - Stop with `./demo.sh down` to keep the data.
+
+### Seed the demo
+
+After all four containers are healthy, run `./demo.sh seed`. The helper
+uses the sibling forge-contracts virtual environment with Identity's
+requirements installed. Set FORGE_SEED_PYTHON to use a different interpreter.
+The seed runs one transaction per service. Rerun after a partial failure.
+It leaves existing accounts, tasks and messages unchanged.
+
+Expected on a fresh stack: three verified members, two projects, five
+tasks, three channels and five messages. Local passwords are generated
+once and kept in ignored files in forge-dev. Keep them with the volumes.
+
+| Demo account | Password file |
+| --- | --- |
+| admin@example.com | .env.demo.admin |
+| mentor@example.com | .env.demo.mentor |
+| developer@example.com | .env.demo.developer |
+
+Verify the sample tasks with
+`./demo.sh exec tracker-db psql -U forge_tracker -c "SELECT project_id, task_number, task_title FROM tasks ORDER BY project_id, task_number"`.
