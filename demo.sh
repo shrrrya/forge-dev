@@ -31,6 +31,11 @@ fi
 compose() {
   docker compose --project-name forge-demo --env-file .env.demo -f compose.demo.yaml "$@"
 }
+if [ "${1:-}" = check-web ]; then
+  test -s .env.demo.developer || { echo "Run ./demo.sh seed first" >&2; exit 1; }
+  compose exec -T gateway node /run/forge/check_web.mjs < .env.demo.developer
+  exit
+fi
 if [ "${1:-}" = check-tracker ]; then
   test -s .env.demo.developer || { echo "Run ./demo.sh seed first" >&2; exit 1; }
   compose exec -T identity python -c '
