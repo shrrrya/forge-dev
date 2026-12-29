@@ -31,11 +31,12 @@ Run the startup script again to restart and verify it.
 
 ## Isolated demo infrastructure
 
-Keep forge-identity, forge-tracker and forge-chat next to forge-dev.
-With Docker Desktop running, run `./demo.sh` in forge-dev to start the
-three PostgreSQL databases and RabbitMQ under the forge-demo project.
-No host ports are published. This step does not launch the application
-servers or provision broker queues. Load the demo dataset separately.
+Keep forge-identity, forge-tracker, forge-chat, forge-contracts, forge-gateway
+and forge-web next to forge-dev. With Docker Desktop running, run
+`./demo.sh up -d --build --wait` in forge-dev. The eight services include
+three PostgreSQL databases, RabbitMQ, Identity, Tracker, Gateway and Web.
+Only Web publishes a host port at http://127.0.0.1:5180. Nginx forwards
+`/api/` to Gateway. The Chat server and agent workers run separately.
 
 The first run generates separate local passwords in the ignored .env.demo.
 Keep it with the volumes. Avoid sharing expanded Compose configuration.
@@ -47,7 +48,7 @@ Schema scripts run on first initialization of each database volume.
 
 ### Seed the demo
 
-After all four containers are healthy, run `./demo.sh seed`. The helper
+After all eight containers are healthy, run `./demo.sh seed`. The helper
 uses the sibling forge-contracts virtual environment with Identity's
 requirements installed. Set FORGE_SEED_PYTHON to use a different interpreter.
 The seed runs one transaction per service. Rerun after a partial failure.
@@ -82,3 +83,10 @@ Dockerfiles checked out. On a fresh stack run `./demo.sh seed` next.
 Run `./demo.sh check-tracker` to sign in as the developer and verify
 both the Identity member lookup and a Tracker task read. The temporary
 token goes directly from Identity to Tracker through a pipe.
+
+## Browser demo
+
+After seeding, run `./demo.sh check-web` to check the frontend bundle,
+sign in through Nginx, read the developer profile and find the seeded
+Forge task. Open http://127.0.0.1:5180 and sign in as developer@example.com.
+On macOS, copy the password with `tr -d '\n' < .env.demo.developer | pbcopy`.
