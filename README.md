@@ -28,3 +28,19 @@ volume remembers the original password. Use separate credentials for deployment.
 Stop the broker without removing its data with
 `docker compose --env-file .env.rabbitmq stop rabbitmq`.
 Run the startup script again to restart and verify it.
+
+## Isolated demo infrastructure
+
+Keep forge-identity, forge-tracker and forge-chat next to forge-dev.
+With Docker Desktop running, run `./demo.sh` in forge-dev to start the
+three PostgreSQL databases and RabbitMQ under the forge-demo project.
+No host ports are published. This step does not launch the application
+servers, provision broker queues or load the full demo dataset.
+
+The first run generates separate local passwords in the ignored .env.demo.
+Keep it with the volumes. Avoid sharing expanded Compose configuration.
+Schema scripts run on first initialization of each database volume.
+
+- Check health with `./demo.sh ps`.
+- Check Tracker tables with `./demo.sh exec tracker-db psql -U forge_tracker -c '\dt'`.
+- Stop with `./demo.sh down` to keep the data.

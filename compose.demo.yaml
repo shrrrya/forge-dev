@@ -1,0 +1,97 @@
+name: forge-demo
+
+x-postgres: &postgres
+  image: postgres:16
+  healthcheck:
+    test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+    interval: 3s
+    timeout: 3s
+    retries: 30
+
+services:
+  identity-db:
+    <<: *postgres
+    environment:
+      POSTGRES_USER: forge_identity
+      POSTGRES_DB: forge_identity
+      POSTGRES_PASSWORD: ${DEMO_IDENTITY_PASSWORD:?Run ./demo.sh}
+    volumes:
+      - identity_data:/var/lib/postgresql/data
+      - type: bind
+        source: ../forge-identity/db/init.sql
+        target: /docker-entrypoint-initdb.d/01-init.sql
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ../forge-identity/db/member_events.sql
+        target: /docker-entrypoint-initdb.d/02-member_events.sql
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ../forge-identity/db/credentials.sql
+        target: /docker-entrypoint-initdb.d/03-credentials.sql
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ../forge-identity/db/email_verification.sql
+        target: /docker-entrypoint-initdb.d/04-email_verification.sql
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ../forge-identity/db/personal_access_tokens.sql
+        target: /docker-entrypoint-initdb.d/05-personal_access_tokens.sql
+        read_only: true
+        bind:
+          create_host_path: false
+  tracker-db:
+    <<: *postgres
+    environment:
+      POSTGRES_USER: forge_tracker
+      POSTGRES_DB: forge_tracker
+      POSTGRES_PASSWORD: ${DEMO_TRACKER_PASSWORD:?Run ./demo.sh}
+    volumes:
+      - tracker_data:/var/lib/postgresql/data
+      - type: bind
+        source: ../forge-tracker/db/init.sql
+        target: /docker-entrypoint-initdb.d/01-init.sql
+        read_only: true
+        bind:
+          create_host_path: false
+  chat-db:
+    <<: *postgres
+    environment:
+      POSTGRES_USER: forge_chat
+      POSTGRES_DB: forge_chat
+      POSTGRES_PASSWORD: ${DEMO_CHAT_PASSWORD:?Run ./demo.sh}
+    volumes:
+      - chat_data:/var/lib/postgresql/data
+      - type: bind
+        source: ../forge-chat/db/init.sql
+        target: /docker-entrypoint-initdb.d/01-init.sql
+        read_only: true
+        bind:
+          create_host_path: false
+  rabbitmq:
+    image: rabbitmq:4-management
+    hostname: forge-demo-broker
+    environment:
+      RABBITMQ_DEFAULT_USER: forge
+      RABBITMQ_DEFAULT_PASS: ${DEMO_RABBITMQ_PASSWORD:?Run ./demo.sh}
+    volumes:
+      - broker_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 5s
+      timeout: 10s
+      retries: 18
+      start_period: 15s
+
+volumes:
+  identity_data:
+  tracker_data:
+  chat_data:
+  broker_data:
