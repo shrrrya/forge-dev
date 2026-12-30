@@ -32,10 +32,10 @@ Run the startup script again to restart and verify it.
 ## Isolated demo infrastructure
 
 Keep forge-identity, forge-tracker, forge-chat, forge-contracts, forge-gateway
-and forge-web next to forge-dev. With Docker Desktop running, run
-`./demo.sh up -d --build --wait` in forge-dev. The nine services include
-three PostgreSQL databases, RabbitMQ, Identity, Tracker, Gateway, Chat and Web.
-Only Web publishes a host port at http://127.0.0.1:5180. Nginx forwards
+forge-agents and forge-web next to forge-dev. With Docker Desktop and OpenSSL 3+ available, run
+`./demo.sh up -d --build --wait` in forge-dev. The eleven services include
+three PostgreSQL databases, RabbitMQ, Identity, Tracker, Gateway, Chat, Web, Identity PAT and MCP.
+Web listens at http://127.0.0.1:5180 and MCP at http://127.0.0.1:8083/mcp. Nginx forwards
 `/api/` to Gateway. WebSockets use `/chat` on the same origin. Agent workers run separately.
 
 The first run generates separate local passwords in the ignored .env.demo.
@@ -48,7 +48,7 @@ Schema scripts run on first initialization of each database volume.
 
 ### Seed the demo
 
-After all eight containers are healthy, run `./demo.sh seed`. The helper
+After all containers are healthy, run `./demo.sh seed`. The helper
 uses the sibling forge-contracts virtual environment with Identity's
 requirements installed. Set FORGE_SEED_PYTHON to use a different interpreter.
 The seed runs one transaction per service. Rerun after a partial failure.
@@ -111,3 +111,17 @@ Tracker and project/task history remain readable, and verifies a read-marker
 write is refused. It starts Identity again in a finally block and checks
 typing on the original connections. If the process is interrupted, run
 `./demo.sh up -d --no-deps --wait identity` and `./demo.sh check-web`.
+
+### Verify the mentor MCP service
+
+After seeding, run `./demo.sh check-mcp`. The SDK check uses the local
+developer and mentor logins. It expects developer issuance to fail, creates
+a two-minute read-only mentor token, verifies nine tools, reads demo-filter
+and retrieves the review_task prompt. It revokes the token in cleanup and
+checks for HTTP 401. Each successful check leaves revoked token metadata
+in Identity. It does not call a model or create a task.
+
+Keep the plaintext HTTP endpoint on loopback. The internal identity-pat
+listener uses TLS with a dedicated certificate generated under .env.demo.keys.
+After certificate rotation recreate both containers with
+`./demo.sh up -d --wait --force-recreate --no-deps identity-pat mcp`.
