@@ -1,11 +1,12 @@
 // Run from forge-dev with Node 24. Only the optional exchange writes messages.
 import { readFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
 import assert from 'node:assert/strict'
 
 const origin = 'http://127.0.0.1:5180'
-const timeout = setTimeout(() => {
-  throw Error('Chat check timed out')
-}, 45000)
+const deadline = AbortSignal.timeout(
+  process.argv.includes('--outage') ? 90000 : 45000,
+)
 async function login(role) {
   const response = await fetch(origin + '/api/login', {
     method: 'POST',
@@ -43,8 +44,14 @@ function connect(token, kind, target, from = origin) {
   async function next(type) {
     while (true) {
       if (!inbox.length)
-        await new Promise((resolve) => {
-          wake = resolve
+        await new Promise((resolve, reject) => {
+          deadline.throwIfAborted()
+          const expire = () => reject(Error('Chat check timed out'))
+          deadline.addEventListener('abort', expire, { once: true })
+          wake = () => {
+            deadline.removeEventListener('abort', expire)
+            resolve()
+          }
         })
       const frame = inbox.shift()
       if (frame.type === type) return frame
@@ -92,6 +99,50 @@ try {
   ])
     assert.equal((await denied.next('closed')).code, 1008)
   console.log('Task, DM, unknown project rejection and origin check verified')
+  if (process.argv.includes('--outage')) {
+    const task = await room(dev, 'TASK', 'demo-filter')
+    const headers = { Authorization: 'Bearer ' + dev }
+    const read = (path) =>
+      fetch(origin + '/api/' + path, {
+        headers,
+        redirect: 'error',
+        signal: AbortSignal.timeout(8000),
+      })
+    const demo = (...args) =>
+      execFileSync('./demo.sh', args, { stdio: 'inherit' })
+    try {
+      demo('stop', 'identity')
+      assert([503, 504].includes((await read('me')).status))
+      const result = await read('tasks/demo-filter')
+      assert.equal((await result.json()).task?.taskId, 'demo-filter')
+      for (const client of [a, task]) {
+        client.send({ type: 'history' })
+        const cached = await client.next('history')
+        const id = client.history.page.messages[0].id
+        assert(cached.page.messages.some((message) => message.id === id))
+        assert(
+          Object.values(cached.authors).some((author) => author.displayName),
+        )
+      }
+      a.send({ type: 'read', messageId: a.history.page.messages[0].id })
+      assert.match((await a.next('error')).message, /read only/i)
+      console.log(
+        'Tracker read, cached project and task history and write refusal verified',
+      )
+    } finally {
+      demo('up', '-d', '--no-deps', '--wait', 'identity')
+    }
+    for (let attempt = 0; attempt < 15; attempt++) {
+      if ((await read('me')).ok) break
+      await new Promise((resolve) => setTimeout(resolve, 500))
+    }
+    assert((await read('me')).ok)
+    a.send({ type: 'typing', active: true })
+    // The mentor may still have the earlier typing-stop frame queued.
+    while (!(await b.next('typing')).active) {}
+    a.send({ type: 'typing', active: false })
+    console.log('Identity recovery on existing sockets verified')
+  }
   if (process.argv.includes('--exchange')) {
     const body = 'Chat check ' + crypto.randomUUID()
     a.send({ type: 'send', requestId: crypto.randomUUID(), body })
@@ -111,6 +162,5 @@ try {
     console.log('Send, reply and persisted history verified')
   }
 } finally {
-  clearTimeout(timeout)
   for (const ws of sockets) ws.close()
 }

@@ -101,3 +101,13 @@ and verify the reply after reconnecting. Run this in a quiet demo room.
 Use http://127.0.0.1:5180 exactly. Only this origin is allowed by Chat.
 Check both consumers with
 `./demo.sh exec -T rabbitmq rabbitmqctl list_queues name consumers`.
+
+### Test a short Identity outage
+
+Use a quiet, seeded demo with the latest Chat image and Docker running.
+`./demo.sh check-chat --outage` temporarily stops Identity for everyone on
+this demo. It exercises existing developer and mentor sockets, checks that
+Tracker and project/task history remain readable, and verifies a read-marker
+write is refused. It starts Identity again in a finally block and checks
+typing on the original connections. If the process is interrupted, run
+`./demo.sh up -d --no-deps --wait identity` and `./demo.sh check-web`.
