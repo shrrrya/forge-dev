@@ -123,5 +123,16 @@ in Identity. It does not call a model or create a task.
 
 Keep the plaintext HTTP endpoint on loopback. The internal identity-pat
 listener uses TLS with a dedicated certificate generated under .env.demo.keys.
-After certificate rotation recreate both containers with
-`./demo.sh up -d --wait --force-recreate --no-deps identity-pat mcp`.
+After certificate rotation recreate the services with
+`./demo.sh up -d --wait --force-recreate --no-deps identity-pat mcp gateway`.
+
+The check now signs in through Web, uses Gateway for creation, paginated
+metadata and revocation, and verifies that a repeated creation request
+returns a conflict. Gateway needs the public PAT certificate. After
+rotating it, recreate gateway alongside identity-pat and mcp.
+
+For an optional write rehearsal, run `./demo.sh check-mcp --write` on
+disposable demo data. This grants a short-lived test token both scopes and
+runs all nine tools. It creates and retains a task in FRG, assigns it to
+demo-dev and posts a test comment. The normal check remains read-only
+for Tracker.
