@@ -36,9 +36,22 @@ if [ "$keys/pat-key.pem" -nt "$keys/pat-cert.pem" ] || ! openssl x509 -in "$keys
   openssl req -new -x509 -key "$keys/pat-key.pem" -days 365 -subj /CN=identity-pat \
     -addext "subjectAltName=DNS:identity-pat,DNS:localhost,IP:127.0.0.1" -out "$keys/pat-cert.pem"
 fi
+if [ "${1:-}" = configure-channeli ]; then
+  python3 scripts/configure_channeli.py
+fi
+if [ -s "$keys/channeli.id" ] && [ -s "$keys/channeli.secret" ]; then
+  CHANNELI_CLIENT_ID=$(cat "$keys/channeli.id")
+  export CHANNELI_CLIENT_ID
+fi
 compose() {
   docker compose --project-name forge-demo --env-file .env.demo -f compose.demo.yaml "$@"
 }
+if [ "${1:-}" = configure-channeli ]; then
+  compose up -d --wait identity-db
+  compose exec -T identity-db psql -X -v ON_ERROR_STOP=1 -U forge_identity < ../forge-identity/db/credentials.sql
+  compose up -d --build --wait --no-deps identity gateway web
+  exit
+fi
 if [ "${1:-}" = check-mcp ]; then
   test -s .env.demo.developer && test -s .env.demo.mentor || { echo "Run ./demo.sh seed first" >&2; exit 1; }
   shift

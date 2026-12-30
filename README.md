@@ -152,3 +152,21 @@ disposable demo data. This grants a short-lived test token both scopes and
 runs all nine tools. It creates and retains a task in FRG, assigns it to
 demo-dev and posts a test comment. The normal check remains read-only
 for Tracker.
+
+### Channel i login (optional)
+
+Register a confidential client for the local demo with the exact callback
+`http://127.0.0.1:5180/api/auth/channeli/callback`. Request full name and
+institute webmail. Use the registered IP address in the browser too.
+
+After starting the demo, run `./demo.sh configure-channeli` in a private
+terminal. Enter the client ID and secret at the prompts. The helper stores
+both under the ignored .env.demo.keys directory, applies the additive
+Identity migration and rebuilds Identity, Gateway and Web. Only Identity
+receives the secret file. Never commit or share this directory.
+
+After approval, open http://127.0.0.1:5180 and choose Continue with Channel i.
+New members have no project permissions until added to a project. Repeating
+sign-in uses the Channel i user ID. If the email belongs to an existing
+password account, use email sign-in. Automatic email linking is disabled.
+A Gateway restart cancels unfinished logins. Email login works without OAuth.
