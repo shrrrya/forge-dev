@@ -28,9 +28,22 @@ fi
 if [ ! -s "$keys/otp.key" ]; then
   openssl rand -out "$keys/otp.key" 32
 fi
+# The PAT listener has its own TLS key, separate from Identity signing.
+if [ ! -s "$keys/pat-key.pem" ]; then
+  openssl genrsa -out "$keys/pat-key.pem" 2048
+fi
+if [ "$keys/pat-key.pem" -nt "$keys/pat-cert.pem" ] || ! openssl x509 -in "$keys/pat-cert.pem" -noout -checkend 86400 >/dev/null 2>&1; then
+  openssl req -new -x509 -key "$keys/pat-key.pem" -days 365 -subj /CN=identity-pat \
+    -addext "subjectAltName=DNS:identity-pat,DNS:localhost,IP:127.0.0.1" -out "$keys/pat-cert.pem"
+fi
 compose() {
   docker compose --project-name forge-demo --env-file .env.demo -f compose.demo.yaml "$@"
 }
+if [ "${1:-}" = check-mcp ]; then
+  test -s .env.demo.developer && test -s .env.demo.mentor || { echo "Run ./demo.sh seed first" >&2; exit 1; }
+  cat .env.demo.developer .env.demo.mentor | compose exec -T mcp node check_demo.mjs
+  exit
+fi
 if [ "${1:-}" = check-chat ]; then
   shift
   exec node scripts/check_chat.mjs "$@"

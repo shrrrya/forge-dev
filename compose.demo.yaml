@@ -64,6 +64,53 @@ services:
       timeout: 5s
       retries: 12
 
+  identity-pat:
+    build: ../forge-identity
+    command: ["python", "pat_server.py"]
+    user: "${DEMO_UID:-10001}:${DEMO_GID:-10001}"
+    depends_on:
+      tracker:
+        condition: service_healthy
+    environment:
+      IDENTITY_DATABASE_URL: postgresql://forge_identity:${DEMO_IDENTITY_PASSWORD:?Run ./demo.sh}@identity-db:5432/forge_identity
+      IDENTITY_SIGNING_KEY_FILE: /run/identity/private.pem
+      IDENTITY_PUBLIC_KEY_FILE: /run/identity/public.pem
+      PAT_TLS_DIR: /run/identity
+      PAT_LISTEN_ADDR: 0.0.0.0:50053
+      TRACKER_GRPC_ADDR: tracker:50052
+    volumes:
+      - ./.env.demo.keys/private.pem:/run/identity/private.pem:ro
+      - ./.env.demo.keys/public.pem:/run/identity/public.pem:ro
+      - ./.env.demo.keys/pat-key.pem:/run/identity/pat-key.pem:ro
+      - ./.env.demo.keys/pat-cert.pem:/run/identity/pat-cert.pem:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import grpc; grpc.channel_ready_future(grpc.secure_channel('localhost:50053',grpc.ssl_channel_credentials(open('/run/identity/pat-cert.pem','rb').read()))).result(timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  mcp:
+    build: ../forge-agents
+    user: "${DEMO_UID:-10001}:${DEMO_GID:-10001}"
+    depends_on:
+      identity-pat:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8083:8083"
+    environment:
+      PAT_CERT_FILE: /run/forge/pat-cert.pem
+      PAT_GRPC_ADDR: identity-pat:50053
+      TRACKER_GRPC_ADDR: tracker:50052
+      MCP_HOST: 0.0.0.0
+    volumes:
+      - ./.env.demo.keys/pat-cert.pem:/run/forge/pat-cert.pem:ro
+      - ./scripts/check_mcp.mjs:/app/forge-agents/check_demo.mjs:ro
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8083/mcp',{method:'POST'}).then(r=>process.exit(r.status===401?0:1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
   identity-db:
     <<: *postgres
     environment:
