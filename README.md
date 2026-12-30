@@ -33,8 +33,10 @@ Run the startup script again to restart and verify it.
 
 Keep forge-identity, forge-tracker, forge-chat, forge-contracts, forge-gateway
 forge-agents and forge-web next to forge-dev. With Docker Desktop and OpenSSL 3+ available, run
-`./demo.sh up -d --build --wait` in forge-dev. The eleven services include
-three PostgreSQL databases, RabbitMQ, Identity, Tracker, Gateway, Chat, Web, Identity PAT and MCP.
+`./demo.sh up -d --build --wait` in forge-dev. The thirteen long-running services include
+three PostgreSQL databases, RabbitMQ, Identity, Tracker, Gateway, Chat, Web, Identity PAT, MCP,
+the Identity outbox publisher and the Tracker member consumer.
+The one-time broker-init service declares queues before publication and exits with code 0.
 Web listens at http://127.0.0.1:5180 and MCP at http://127.0.0.1:8083/mcp. Nginx forwards
 `/api/` to Gateway. WebSockets use `/chat` on the same origin. Agent workers run separately.
 
@@ -48,7 +50,7 @@ Schema scripts run on first initialization of each database volume.
 
 ### Seed the demo
 
-After all containers are healthy, run `./demo.sh seed`. The helper
+After startup completes, run `./demo.sh seed`. The helper
 uses the sibling forge-contracts virtual environment with Identity's
 requirements installed. Set FORGE_SEED_PYTHON to use a different interpreter.
 The seed runs one transaction per service. Rerun after a partial failure.
@@ -92,6 +94,12 @@ Forge task. Open http://127.0.0.1:5180 and sign in as developer@example.com.
 On macOS, copy the password with `tr -d '\n' < .env.demo.developer | pbcopy`.
 
 ### Verify Chat
+
+After seeding, run `./demo.sh check-members` with Python 3.8+ on the host.
+It checks published Identity snapshots against Tracker profiles, Chat versions
+and both event receipts for the three seed accounts. Refresh the project to
+see renamed members. Tracker records deactivation notices for mentors in
+its database. The UI does not display those notices yet.
 
 After seeding, run `./demo.sh check-chat` with Node 24 on the host.
 It uses the local developer and mentor credentials, checks project history,

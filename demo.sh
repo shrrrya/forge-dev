@@ -45,6 +45,9 @@ if [ "${1:-}" = check-mcp ]; then
   cat .env.demo.developer .env.demo.mentor | compose exec -T mcp node check_demo.mjs "$@"
   exit
 fi
+if [ "${1:-}" = check-members ]; then
+  exec python3 scripts/check_members.py
+fi
 if [ "${1:-}" = check-chat ]; then
   shift
   exec node scripts/check_chat.mjs "$@"

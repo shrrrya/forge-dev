@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import secrets
 import subprocess
+import sys
 import uuid
 
 import pika
@@ -77,6 +78,14 @@ def smoke(channel):
 
 
 def main():
+    if sys.argv[1:] == ["--declare"]:
+        params = pika.ConnectionParameters(os.environ["RABBITMQ_HOST"],
+            credentials=pika.PlainCredentials("forge", os.environ["RABBITMQ_PASSWORD"]),
+            connection_attempts=5, retry_delay=2, blocked_connection_timeout=10)
+        with pika.BlockingConnection(params) as connection:
+            declare(connection.channel(), "forge.events")
+        print("Forge broker bindings ready")
+        return
     env = settings()
     subprocess.run(["docker", "compose", "up", "-d", "--wait", "rabbitmq"],
                    cwd=ROOT, env=env, check=True)
