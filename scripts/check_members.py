@@ -1,15 +1,7 @@
 """Read-only convergence check for the seeded Compose demo."""
-import json
-import subprocess
 import time
 
-
-def query(service, sql):
-    output = subprocess.check_output([
-        "./demo.sh", "exec", "-T", service + "-db", "psql", "-XAtq",
-        "-U", "forge_" + service, "-v", "ON_ERROR_STOP=1", "-c", sql,
-    ], text=True, timeout=15)
-    return [json.loads(line) for line in output.splitlines()]
+from demo_db import query
 
 
 def pending():
