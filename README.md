@@ -33,10 +33,10 @@ Run the startup script again to restart and verify it.
 
 Keep forge-identity, forge-tracker, forge-chat, forge-contracts, forge-gateway
 and forge-web next to forge-dev. With Docker Desktop running, run
-`./demo.sh up -d --build --wait` in forge-dev. The eight services include
-three PostgreSQL databases, RabbitMQ, Identity, Tracker, Gateway and Web.
+`./demo.sh up -d --build --wait` in forge-dev. The nine services include
+three PostgreSQL databases, RabbitMQ, Identity, Tracker, Gateway, Chat and Web.
 Only Web publishes a host port at http://127.0.0.1:5180. Nginx forwards
-`/api/` to Gateway. The Chat server and agent workers run separately.
+`/api/` to Gateway. WebSockets use `/chat` on the same origin. Agent workers run separately.
 
 The first run generates separate local passwords in the ignored .env.demo.
 Keep it with the volumes. Avoid sharing expanded Compose configuration.
@@ -90,3 +90,14 @@ After seeding, run `./demo.sh check-web` to check the frontend bundle,
 sign in through Nginx, read the developer profile and find the seeded
 Forge task. Open http://127.0.0.1:5180 and sign in as developer@example.com.
 On macOS, copy the password with `tr -d '\n' < .env.demo.developer | pbcopy`.
+
+### Verify Chat
+
+After seeding, run `./demo.sh check-chat` with Node 24 on the host.
+It uses the local developer and mentor credentials, checks project history,
+typing, task and direct rooms, a missing project and a disallowed Origin.
+Use `./demo.sh check-chat --exchange` to also persist two labelled messages
+and verify the reply after reconnecting. Run this in a quiet demo room.
+Use http://127.0.0.1:5180 exactly. Only this origin is allowed by Chat.
+Check both consumers with
+`./demo.sh exec -T rabbitmq rabbitmqctl list_queues name consumers`.
