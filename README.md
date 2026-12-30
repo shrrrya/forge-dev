@@ -33,9 +33,9 @@ Run the startup script again to restart and verify it.
 
 Keep forge-identity, forge-tracker, forge-chat, forge-contracts, forge-gateway
 forge-agents and forge-web next to forge-dev. With Docker Desktop and OpenSSL 3+ available, run
-`./demo.sh up -d --build --wait` in forge-dev. The thirteen long-running services include
+`./demo.sh up -d --build --wait` in forge-dev. The fourteen long-running services include
 three PostgreSQL databases, RabbitMQ, Identity, Tracker, Gateway, Chat, Web, Identity PAT, MCP,
-the Identity outbox publisher and the Tracker member consumer.
+the Identity outbox publisher, the Tracker member consumer and the Tracker task publisher.
 The one-time broker-init service declares queues before publication and exits with code 0.
 Web listens at http://127.0.0.1:5180 and MCP at http://127.0.0.1:8083/mcp. Nginx forwards
 `/api/` to Gateway. WebSockets use `/chat` on the same origin. Agent workers run separately.
@@ -98,8 +98,16 @@ On macOS, copy the password with `tr -d '\n' < .env.demo.developer | pbcopy`.
 After seeding, run `./demo.sh check-members` with Python 3.8+ on the host.
 It checks published Identity snapshots against Tracker profiles, Chat versions
 and both event receipts for the three seed accounts. Refresh the project to
-see renamed members. Tracker records deactivation notices for mentors in
-its database. The UI does not display those notices yet.
+see renamed members. Mentors can expand reassignment notices above the board
+and open a task to hand it off.
+
+Run `./demo.sh check-task-events` after seeding. It verifies publication
+of all five seed task events, matching Chat receipts and exactly one room
+per task. This check reads each database separately and changes no data.
+The tracker-tasks worker publishes task.created through RabbitMQ after
+broker-init declares the queues. Chat creates rooms without granting access.
+The independent Agents queue retains events until a triage worker runs.
+No model is invoked by this Compose setup.
 
 After seeding, run `./demo.sh check-chat` with Node 24 on the host.
 It uses the local developer and mentor credentials, checks project history,
