@@ -1,18 +1,12 @@
 // Mounted in the MCP image. Credentials stay in memory for this check.
+import { execFileSync } from 'node:child_process'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { credentials, Metadata, status } from '@grpc/grpc-js'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
-import { Tokens, call } from './src/live.ts'
-
-const identity = new Tokens(
-  process.env.PAT_GRPC_ADDR,
-  credentials.createSsl(readFileSync(process.env.PAT_CERT_FILE)),
-)
 const url = new URL('http://127.0.0.1:8083/mcp')
 async function login(role, password) {
-  const response = await fetch('http://gateway:8080/api/login', {
+  const response = await fetch('http://web:8080/api/login', {
     method: 'POST',
     redirect: 'error',
     signal: AbortSignal.timeout(10000),
@@ -22,38 +16,66 @@ async function login(role, password) {
   assert(response.ok)
   const { accessToken } = await response.json()
   assert(accessToken)
-  const md = new Metadata()
-  md.set('authorization', 'Bearer ' + accessToken)
-  return md
+  return accessToken
 }
 
 async function check(role, password) {
-  const md = await login(role, password)
-  let issued
-  try {
-    issued = await call(
-      identity,
-      'CreatePersonalAccessToken',
-      {
-        name: 'MCP demo check',
-        scopes: ['tasks:read'],
-        expires_at_unix: Math.floor(Date.now() / 1000) + 120,
-        request_id: crypto.randomUUID(),
+  const access = await login(role, password)
+  const request = async (path, body) => {
+    const response = await fetch('http://web:8080/api/mcp/tokens' + path, {
+      method: body ? 'POST' : 'GET',
+      redirect: 'error',
+      signal: AbortSignal.timeout(15000),
+      headers: {
+        Authorization: 'Bearer ' + access,
+        'Content-Type': 'application/json',
       },
-      md,
-    )
-  } catch (err) {
-    if (role === 'developer' && err.code === status.PERMISSION_DENIED) {
-      console.log('Developer issuance denied')
-      return
-    }
-    throw err
+      body: JSON.stringify(body),
+    })
+    assert.match(response.headers.get('cache-control') ?? '', /no-store/)
+    return response
   }
+  const write = role === 'mentor' && process.argv[2] === '--write'
+  const settings = {
+    name: 'MCP demo check',
+    scopes: write ? ['tasks:read', 'tasks:write'] : ['tasks:read'],
+    expiresAtUnix: Math.floor(Date.now() / 1000) + 120,
+    requestId: crypto.randomUUID(),
+  }
+  const created = await request('', settings)
+  if (role === 'developer' && created.status === 403) {
+    console.log('Developer issuance denied')
+    return
+  }
+  assert(created.ok, 'Creation returned ' + created.status)
+  const issued = await created.json()
+  const id = issued.metadata.tokenId
   const headers = { Authorization: 'Bearer ' + issued.token }
   const client = new Client({ name: 'forge-demo', version: '1' })
   try {
     assert.equal(role, 'mentor')
-    assert.deepEqual(issued.metadata.scopes, ['tasks:read'])
+    assert.deepEqual(issued.metadata.scopes, settings.scopes)
+    assert.equal((await request('', settings)).status, 409)
+    let path = '?pageSize=100'
+    while (true) {
+      const page = await (await request(path)).json()
+      assert(page.tokens.every((t) => !('token' in t)))
+      if (page.tokens.some((t) => t.tokenId === id)) break
+      assert(page.nextPageToken)
+      path = '?pageSize=100&pageToken=' + encodeURIComponent(page.nextPageToken)
+    }
+    console.log('One-time creation and metadata listing verified')
+    if (write) {
+      execFileSync(
+        process.execPath,
+        ['src/check-tools.ts', 'FRG', 'demo-dev'],
+        {
+          stdio: ['ignore', 'inherit', 'inherit'],
+          timeout: 90000,
+          env: { ...process.env, FORGE_PAT: issued.token },
+        },
+      )
+    }
     await client.connect(
       new StreamableHTTPClientTransport(url, {
         requestInit: { headers, redirect: 'error' },
@@ -84,16 +106,10 @@ async function check(role, password) {
     console.log('Nine MCP tools, mentor task read and review prompt verified')
   } finally {
     try {
-      const result = await call(
-        identity,
-        'RevokePersonalAccessToken',
-        {
-          token_id: issued.metadata.token_id,
-          request_id: crypto.randomUUID(),
-        },
-        md,
-      )
-      assert(result.revoked)
+      const revoked = await request('/' + id + '/revoke', {
+        requestId: crypto.randomUUID(),
+      })
+      assert(revoked.ok && (await revoked.json()).revoked)
     } finally {
       await client.close()
     }
@@ -120,6 +136,4 @@ try {
     typeof err.code === 'number' ? err.code : '',
   )
   process.exitCode = 1
-} finally {
-  identity.close()
 }

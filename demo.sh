@@ -41,7 +41,8 @@ compose() {
 }
 if [ "${1:-}" = check-mcp ]; then
   test -s .env.demo.developer && test -s .env.demo.mentor || { echo "Run ./demo.sh seed first" >&2; exit 1; }
-  cat .env.demo.developer .env.demo.mentor | compose exec -T mcp node check_demo.mjs
+  shift
+  cat .env.demo.developer .env.demo.mentor | compose exec -T mcp node check_demo.mjs "$@"
   exit
 fi
 if [ "${1:-}" = check-chat ]; then
