@@ -64,6 +64,9 @@ services:
       IDENTITY_SIGNING_KEY_FILE: /run/identity/private.pem
       IDENTITY_PUBLIC_KEY_FILE: /run/identity/public.pem
       IDENTITY_OTP_KEY_FILE: /run/identity/otp.key
+      SMTP_HOST: smtp.gmail.com
+      SMTP_PORT: "587"
+      SMTP_CREDENTIALS_FILE: /run/identity/smtp.json
     volumes:
       - ./.env.demo.keys:/run/identity:ro
     healthcheck:

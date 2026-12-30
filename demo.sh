@@ -52,6 +52,14 @@ if [ "${1:-}" = configure-channeli ]; then
   compose up -d --build --wait --no-deps identity gateway web
   exit
 fi
+if [ "${1:-}" = configure-smtp ]; then
+  compose up -d --build --wait identity
+  exec python3 scripts/configure_smtp.py
+fi
+if [ "${1:-}" = check-smtp ]; then
+  compose exec -T identity python -c 'from registration import check_smtp; check_smtp()'
+  exit
+fi
 if [ "${1:-}" = check-mcp ]; then
   test -s .env.demo.developer && test -s .env.demo.mentor || { echo "Run ./demo.sh seed first" >&2; exit 1; }
   shift

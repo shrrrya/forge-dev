@@ -177,3 +177,26 @@ New members have no project permissions until added to a project. Repeating
 sign-in uses the Channel i user ID. If the email belongs to an existing
 password account, use email sign-in. Automatic email linking is disabled.
 A Gateway restart cancels unfinished logins. Email login works without OAuth.
+
+### Registration email via Gmail
+
+Use a Google account with 2-Step Verification and an app password dedicated
+to Forge. See [Google's app password instructions](https://support.google.com/accounts/answer/185833).
+Managed accounts may restrict app passwords. Never use your Google account password.
+
+From a private terminal, run `./demo.sh configure-smtp`. This builds and
+starts Identity and its database. Enter the sender address and paste the app
+password at the hidden prompt. The helper tests STARTTLS and SMTP login
+on smtp.gmail.com port 587 before replacing the local credentials. It sends
+no mail during setup. Run `./demo.sh check-smtp` to repeat the check.
+
+The password is stored locally in plaintext in the ignored, owner-only
+.env.demo.keys/smtp.json file mounted read-only into Identity. Keep it
+private. Reconfigure to rotate credentials and revoke the old app password
+in Google. Identity reads the file for each delivery.
+
+To test delivery, start the full demo and choose Create account at
+http://127.0.0.1:5180. Use an inbox you control that has no Forge account.
+Existing accounts receive no registration message. Enter the six-digit code
+within ten minutes, then sign in with your new password. Email registration
+requires SMTP. Channel i and login for verified accounts work independently.
