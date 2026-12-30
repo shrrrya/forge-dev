@@ -269,6 +269,10 @@ services:
       <<: *broker-env
       TRACKER_DATABASE_URL: postgres://forge_tracker:${DEMO_TRACKER_PASSWORD:?Run ./demo.sh}@tracker-db:5432/forge_tracker?sslmode=disable
 
+  tracker-projects:
+    <<: *tracker-worker
+    command: ["publish-tasks", "-projects"]
+
   tracker-tasks:
     <<: *tracker-worker
     command: ["publish-tasks"]
