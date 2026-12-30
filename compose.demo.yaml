@@ -225,6 +225,45 @@ services:
         read_only: true
         bind:
           create_host_path: false
+  broker-init:
+    build: ../forge-identity
+    user: "${DEMO_UID:-10001}:${DEMO_GID:-10001}"
+    command: ["python", "/run/forge/start_broker.py", "--declare"]
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    volumes:
+      - ./scripts/start_broker.py:/run/forge/start_broker.py:ro
+    environment: &broker-env
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PASSWORD: ${DEMO_RABBITMQ_PASSWORD:?Run ./demo.sh}
+
+  identity-events:
+    build: ../forge-identity
+    command: ["python", "member_events.py", "publish"]
+    restart: on-failure
+    depends_on:
+      broker-init:
+        condition: service_completed_successfully
+      identity-db:
+        condition: service_healthy
+    environment:
+      <<: *broker-env
+      IDENTITY_DATABASE_URL: postgresql://forge_identity:${DEMO_IDENTITY_PASSWORD:?Run ./demo.sh}@identity-db:5432/forge_identity
+
+  tracker-members:
+    build: ../forge-tracker
+    command: ["consume-members"]
+    restart: on-failure
+    depends_on:
+      broker-init:
+        condition: service_completed_successfully
+      tracker-db:
+        condition: service_healthy
+    environment:
+      <<: *broker-env
+      TRACKER_DATABASE_URL: postgres://forge_tracker:${DEMO_TRACKER_PASSWORD:?Run ./demo.sh}@tracker-db:5432/forge_tracker?sslmode=disable
+
   rabbitmq:
     image: rabbitmq:4-management
     hostname: forge-demo-broker
@@ -234,7 +273,7 @@ services:
     volumes:
       - broker_data:/var/lib/rabbitmq
     healthcheck:
-      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      test: ["CMD-SHELL", "test -s /var/lib/rabbitmq/.erlang.cookie && rabbitmq-diagnostics -q check_port_connectivity"]
       interval: 5s
       timeout: 10s
       retries: 18
