@@ -137,6 +137,30 @@ services:
         read_only: true
         bind:
           create_host_path: false
+  chat:
+    build: ../forge-chat
+    depends_on:
+      gateway:
+        condition: service_healthy
+      chat-db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    environment:
+      CHAT_HOST: 0.0.0.0
+      CHAT_ORIGIN: http://127.0.0.1:5180
+      CHAT_GATEWAY: http://gateway:8080
+      CHAT_JDBC_URL: jdbc:postgresql://chat-db:5432/forge_chat
+      CHAT_DB_USER: forge_chat
+      CHAT_DB_PASSWORD: ${DEMO_CHAT_PASSWORD:?Run ./demo.sh}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PASSWORD: ${DEMO_RABBITMQ_PASSWORD:?Run ./demo.sh}
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8084"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
   chat-db:
     <<: *postgres
     environment:
